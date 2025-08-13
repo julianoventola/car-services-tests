@@ -1,6 +1,7 @@
 import { expect } from "chai";
 import { createSandbox } from "sinon";
 import CarService from "../../src/services/CarService.js";
+import Transaction from "../../src/entities/Transaction.js";
 import validCarCategory from "../mocks/valid-car-category.json" with {type: "json"};
 import validCar from "../mocks/valid-car.json" with {type: "json"};
 import validCustomer from "../mocks/valid-customer.json" with {type: "json"};
@@ -11,7 +12,6 @@ const mocks = {
   validCar,
   validCustomer
 }
-
 
 describe('Car Service Suit Test', () => {
 
@@ -72,14 +72,55 @@ describe('Car Service Suit Test', () => {
 
       const result = await carService.getAvailableCar(carCategory)
       const expected = car
-      
+
       expect(carService.chooseRandomCar.calledOnce).to.be.ok
       expect(carService._carRepository.find.calledWithExactly(car.id)).to.be.ok
       expect(result).to.be.deep.equal(expected)
     });
-  });
 
-  describe('', () => {
-    
+    it('given a CAR CATEGORY, CUSTOMER, and number of days it should calculate final amount in real', () => {
+      const customer = Object.create(mocks.validCustomer)
+      customer.age = 50
+
+      const carCategory = Object.create(mocks.validCarCategory)
+      carCategory.price = 37.6
+      const numberOfDays = 5
+      const expected = carService.currencyFormat.format(244.4)
+      const result = carService.calculateFinalPrice(customer, carCategory, numberOfDays)
+
+      expect(result).to.be.deep.equal(expected)
+
+    });
+
+    it('given a CUSTOMER and a CAR CATEGORY it should return a TRANSACTION receipt', async() => {
+      const car = Object.create(mocks.validCar)
+      const carCategory = Object.create(mocks.validCarCategory)
+      carCategory.price = 37.6
+      carCategory.carIds = [car.id]
+      const customer = Object.create(mocks.validCustomer)
+      customer.age = 20
+      const numberOfDays = 5
+      const dueDate = "10 de novembro de 2025"
+      const today = new Date(2025,10,5)
+
+      sandbox.useFakeTimers(today.getTime())
+      sandbox.stub(
+        carService._carRepository,
+        carService._carRepository.find.name
+      ).resolves(car)
+
+
+      const expectedAmount = carService.currencyFormat.format(206.8)
+
+      const result = await carService.rent(customer,carCategory,numberOfDays)
+      const expected = new Transaction({
+        customer,
+        car,
+        dueDate,
+        amount:expectedAmount
+      })
+
+      expect(result).to.be.deep.equal(expected)
+    });
   });
 });
